@@ -58,6 +58,7 @@ export default function GrowthWritePage() {
   const [showMultiMenu, setShowMultiMenu] = useState(false)
 
   const [content, setContent] = useState('')
+  const [eventDate, setEventDate] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }))
   const [isUploading, setIsUploading] = useState(false)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -94,7 +95,7 @@ export default function GrowthWritePage() {
   }, [])
 
   const getHeaderTitle = () => {
-    if (step === 1 || step === 3) return '새 게시물 만들기'
+    if (step === 1 || step === 3) return '새 육아일기 쓰기'
     if (step === 2) return '자르기'
   }
 
@@ -133,9 +134,9 @@ export default function GrowthWritePage() {
       }
 
       const finalImageUrl = uploadedUrls.join(',')
-      await createPost(finalImageUrl, content)
+      await createPost(finalImageUrl, content, eventDate)
 
-      alert('게시물이 성공적으로 업로드되었습니다!')
+      alert('육아일기가 저장되었습니다!')
       router.push('/growth')
       router.refresh()
     } catch (error) {
@@ -179,7 +180,7 @@ export default function GrowthWritePage() {
               disabled={isUploading}
               className="text-amber-500 font-bold text-sm hover:text-amber-600 disabled:opacity-50"
             >
-              {isUploading ? '게시 중...' : (step === 3 ? '게시하기' : '다음')}
+              {isUploading ? '저장 중...' : (step === 3 ? '일기 저장하기' : '다음')}
             </button>
           )}
         </div>
@@ -272,13 +273,24 @@ export default function GrowthWritePage() {
                 <div className="flex flex-col h-full">
                   <div className="flex items-center gap-3 p-4">
                     <div className="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-center text-lg shadow-inner">😀</div>
-                    <span className="font-bold text-sm text-gray-900">내 가족 피드에 쓰기</span>
+                    <span className="font-bold text-sm text-gray-900">오늘의 육아일기</span>
+                  </div>
+                  <div className="px-4 pb-4 border-b border-gray-100">
+                    <label className="block text-xs font-bold text-gray-500 mb-2">일기 날짜</label>
+                    <input
+                      type="date"
+                      value={eventDate}
+                      max={new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' })}
+                      onChange={(e) => setEventDate(e.target.value)}
+                      disabled={isUploading}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                    />
                   </div>
                   <div className="px-4 pb-4 border-b border-gray-100 flex-1">
                     <textarea 
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
-                      placeholder="문구 입력..." 
+                      placeholder="오늘 아이와 있었던 일을 적어주세요..." 
                       className="w-full h-32 resize-none outline-none text-sm text-black placeholder:text-gray-400 bg-transparent"
                       autoFocus
                       disabled={isUploading}

@@ -19,6 +19,7 @@ export async function getPost(id: string) {
       image_url,
       content,
       created_at,
+      event_date,
       author_id,
       profiles ( display_name, avatar_url ),
       likes ( 

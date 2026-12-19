@@ -7,6 +7,7 @@ import Image from 'next/image'
 type LoginPageProps = {
   searchParams: Promise<{
     error?: string;
+    message?: string;
   }>;
 };
 
@@ -24,7 +25,7 @@ export default async function LoginPage({searchParams}: LoginPageProps) {
   if( user ) {
     redirect("/");
   }
-  const { error } = await searchParams;
+  const { error, message: messageParam } = await searchParams;
   const message = error? errorMessages[error as keyof typeof errorMessages] ?? "로그인 중 문제가 발생했습니다." : null;
 
   return (
@@ -43,6 +44,12 @@ export default async function LoginPage({searchParams}: LoginPageProps) {
           <h1 className="text-2xl font-extrabold text-gray-800">반가워요!</h1>
           <p className="text-sm text-gray-500 mt-1">우리 아이의 첫 기록을 시작해볼까요?</p>
         </div>
+
+        {messageParam === 'password_reset' ? (
+          <div className="mb-4 p-3 bg-green-50 text-green-600 text-sm rounded-md text-center font-medium">
+            비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.
+          </div>
+        ) : null}
 
         {message ? (
           <div className="mb-4 p-3 bg-red-50 text-red-500 text-sm rounded-md text-center font-medium">
@@ -73,6 +80,12 @@ export default async function LoginPage({searchParams}: LoginPageProps) {
             로그인
           </button>
         </form>
+
+        <div className="mt-4 text-center">
+          <Link href="/auth/forgot-password" className="text-sm text-gray-500 hover:text-amber-500 hover:underline">
+            비밀번호를 잊으셨나요?
+          </Link>
+        </div>
 
         <div className="mt-8 text-center">
           <p className="text-sm text-gray-500">

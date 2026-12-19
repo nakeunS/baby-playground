@@ -9,7 +9,7 @@ export default async function HomePage() {
   const menus = [
     {
       id: 'sns',
-      title: '성장기록',
+      title: '육아일기',
       subtitle: 'Growth',
       icon: '/camera.png',
       href: user ? '/growth' : '/auth/login?error=로그인이+필요한+메뉴입니다',

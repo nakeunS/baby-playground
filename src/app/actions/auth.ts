@@ -3,6 +3,7 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
+import { headers } from 'next/headers'
 
 async function getSupabase() {
   const supabase = await createSupabaseServerClient()
@@ -264,4 +265,49 @@ export async function kickMember(formData: FormData) {
   }
 
   revalidatePath('/auth/onboarding')
+}
+
+export async function requestPasswordReset(formData: FormData) {
+  const email = String(formData.get('email') ?? '').trim()
+  if (!email) return { error: '이메일을 입력해 주세요.' }
+
+  const headerStore = await headers()
+  const origin = headerStore.get('origin')
+    ?? `${headerStore.get('x-forwarded-proto') ?? 'http'}://${headerStore.get('host')}`
+
+  const supabase = await getSupabase()
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${origin}/auth/callback?next=/auth/reset-password`,
+  })
+
+  if (error) {
+    console.error('비밀번호 재설정 메일 발송 실패:', error.message)
+    return { error: '재설정 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.' }
+  }
+
+  return { success: true }
+}
+
+export async function updatePassword(formData: FormData) {
+  const password = String(formData.get('password') ?? '')
+  const passwordConfirm = String(formData.get('passwordConfirm') ?? '')
+
+  if (password.length < 6) {
+    return { error: '비밀번호는 6자 이상 입력해 주세요.' }
+  }
+  if (password !== passwordConfirm) {
+    return { error: '비밀번호 확인이 일치하지 않습니다.' }
+  }
+
+  const supabase = await getSupabase()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) {
+    return { error: '재설정 링크가 만료되었습니다. 다시 요청해 주세요.' }
+  }
+
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) return { error: error.message }
+
+  await supabase.auth.signOut()
+  redirect('/auth/login?message=password_reset')
 }

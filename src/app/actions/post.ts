@@ -37,7 +37,10 @@ async function requireFamilyOwner() {
   return { supabase, user, profile }
 }
 
-export async function createPost(imageUrl: string, content: string) {
+export async function createPost(imageUrl: string, content: string, eventDate: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
+    throw new Error('일기 날짜를 선택해 주세요.')
+  }
   const { supabase, profile } = await requireFamilyOwner()
 
   const { error } = await supabase
@@ -47,6 +50,7 @@ export async function createPost(imageUrl: string, content: string) {
       author_id: profile.id,
       image_url: imageUrl,
       content: content,
+      event_date: eventDate,
     })
 
   if (error) {
@@ -54,6 +58,7 @@ export async function createPost(imageUrl: string, content: string) {
   }
 
   revalidatePath('/')
+  revalidatePath('/growth')
 }
 
 export async function updatePostWithMedia(postId: string, newContent: string, mediaUrls: string[]) {
