@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useRef, useCallback, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useRef, useCallback, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import Cropper from 'react-easy-crop'
 import { createBrowserClient } from '@supabase/ssr'
@@ -40,7 +40,7 @@ async function getCroppedImg(imageSrc: string, pixelCrop: CropArea) {
   })
 }
 
-export default function GrowthWritePage() {
+function GrowthWritePageContent() {
   const router = useRouter()
   const [step, setStep] = useState(1)
   
@@ -58,16 +58,15 @@ export default function GrowthWritePage() {
   const [showMultiMenu, setShowMultiMenu] = useState(false)
 
   const [content, setContent] = useState('')
-  const [eventDate, setEventDate] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }))
-  const [isUploading, setIsUploading] = useState(false)
-
-  useEffect(() => {
-    const dateParam = new URLSearchParams(window.location.search).get('date')
+  const searchParams = useSearchParams()
+  const [eventDate, setEventDate] = useState(() => {
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' })
-    if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && dateParam <= today) {
-      setEventDate(dateParam)
-    }
-  }, [])
+    const dateParam = searchParams.get('date')
+    return dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && dateParam <= today
+      ? dateParam
+      : today
+  })
+  const [isUploading, setIsUploading] = useState(false)
   
   const fileInputRef = useRef<HTMLInputElement>(null)
   const multiFileInputRef = useRef<HTMLInputElement>(null)
@@ -311,5 +310,13 @@ export default function GrowthWritePage() {
         </div>
       </div>
     </main>
+  )
+}
+
+export default function GrowthWritePage() {
+  return (
+    <Suspense fallback={null}>
+      <GrowthWritePageContent />
+    </Suspense>
   )
 }
