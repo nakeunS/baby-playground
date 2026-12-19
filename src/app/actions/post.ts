@@ -61,7 +61,10 @@ export async function createPost(imageUrl: string, content: string, eventDate: s
   revalidatePath('/growth')
 }
 
-export async function updatePostWithMedia(postId: string, newContent: string, mediaUrls: string[]) {
+export async function updatePostWithMedia(postId: string, newContent: string, mediaUrls: string[], eventDate: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate)) {
+    return { error: '일기 날짜를 선택해 주세요.' }
+  }
   const { supabase } = await requireFamilyOwner()
   const image_url = mediaUrls.join(',')
 
@@ -70,11 +73,14 @@ export async function updatePostWithMedia(postId: string, newContent: string, me
     .update({ 
       content: newContent,
       image_url: image_url,
+      event_date: eventDate,
       updated_at: new Date().toISOString(),
     })
     .eq('id', postId)
 
   if (error) return { error: error.message }
+  revalidatePath('/growth')
+  revalidatePath(`/growth/${postId}`)
   return { success: true }
 }
 

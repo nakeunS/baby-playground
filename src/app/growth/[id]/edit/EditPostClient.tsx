@@ -12,6 +12,7 @@ interface EditPageClientProps {
     id: string
     content: string | null
     image_url: string | null
+    event_date: string | null
     author_id: string
   }
 }
@@ -23,6 +24,8 @@ const isVideoFile = (urlOrName: string) => {
 export default function EditPostClient({ post }: EditPageClientProps) {
   const router = useRouter()
   const [content, setContent] = useState(post.content || '')
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' })
+  const [eventDate, setEventDate] = useState(post.event_date || today)
   
   const initialMedia = post.image_url ? post.image_url.split(',').filter(Boolean) : []
   const [mediaList, setMediaList] = useState<string[]>(initialMedia)
@@ -96,7 +99,7 @@ export default function EditPostClient({ post }: EditPageClientProps) {
 
         const finalMediaList = [...mediaList, ...uploadedUrls]
 
-        const res = await updatePostWithMedia(post.id, content, finalMediaList)
+        const res = await updatePostWithMedia(post.id, content, finalMediaList, eventDate)
         if ('error' in res && res.error) {
           alert(res.error)
           return
@@ -115,7 +118,7 @@ export default function EditPostClient({ post }: EditPageClientProps) {
     <main className="min-h-screen bg-[#FFF9F2] flex flex-col items-center justify-start p-4 pt-25 pb-28">
       <div className="bg-white w-full max-w-2xl rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8">
         <div className="flex items-center justify-between mb-6 border-b border-gray-100 pb-4">
-          <h1 className="text-xl font-extrabold text-gray-800">게시물 수정 (미디어 편집)</h1>
+          <h1 className="text-xl font-extrabold text-gray-800">육아일기 수정</h1>
           <Link href={`/growth/${post.id}`} className="text-sm text-gray-500 hover:text-gray-700 font-medium">
             취소
           </Link>
@@ -215,6 +218,17 @@ export default function EditPostClient({ post }: EditPageClientProps) {
               + 사진 및 동영상 추가하기
               <input type="file" accept="image/*,video/*" multiple onChange={handleFileChange} className="hidden" />
             </label>
+          </div>
+
+          <div>
+            <label className="block text-sm font-bold text-gray-700 mb-2">일기 날짜</label>
+            <input
+              type="date"
+              value={eventDate}
+              max={today}
+              onChange={(e) => setEventDate(e.target.value)}
+              className="w-full p-4 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 focus:bg-white transition-all text-gray-800"
+            />
           </div>
 
           <div>

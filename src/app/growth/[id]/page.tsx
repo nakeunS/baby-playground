@@ -27,6 +27,7 @@ type PostDetailType = {
   image_url: string
   content: string | null
   created_at: string
+  event_date: string | null
   author_id: string
   profiles: {
     display_name: string | null
@@ -58,11 +59,9 @@ export default async function GrowthDetailPage({ params }: { params: Promise<{ i
   const post = data as unknown as PostDetailType
   const author = post.profiles
 
-  const dateString = new Date(post.created_at).toLocaleDateString('ko-KR', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
+  const diaryDate = post.event_date ?? new Date(post.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' })
+  const [diaryYear, diaryMonth, diaryDay] = diaryDate.split('-').map(Number)
+  const dateString = `${diaryYear}년 ${diaryMonth}월 ${diaryDay}일 일기`
 
   const mediaList = (post.image_url || '')
     .split(',')
@@ -89,7 +88,7 @@ export default async function GrowthDetailPage({ params }: { params: Promise<{ i
     <>
       {/* pc화면 */}
       <main className="hidden md:flex fixed inset-0 items-center justify-center bg-[#FFF9F2]/50 p-4 sm:p-8 backdrop-blur-sm z-50">
-        <Link href="/growth" className="fixed inset-0 -z-10" />
+        <Link href={`/growth?month=${diaryDate.slice(0, 7)}&date=${diaryDate}`} className="fixed inset-0 -z-10" />
         <div className="bg-white w-full max-w-5xl max-h-[90vh] rounded-xl overflow-hidden flex flex-col md:flex-row shadow-2xl relative">
           
           <div className="w-full md:w-[60%] bg-black flex items-center justify-center relative min-h-[40vh] md:min-h-0">
@@ -166,8 +165,8 @@ export default async function GrowthDetailPage({ params }: { params: Promise<{ i
       <main className="flex md:hidden flex-col min-h-screen bg-white pt-15 pb-24">
         <div className="flex items-center justify-between px-4 h-14 border-b border-gray-100 bg-white sticky top-0 z-30">
           <div className="flex items-center gap-3">
-            <Link href="/growth" className="text-sm text-gray-800 font-bold"><ChevronLeft className="w-5 h-5" /></Link>
-            <span className="font-extrabold text-sm text-gray-900">게시물</span>
+            <Link href={`/growth?month=${diaryDate.slice(0, 7)}&date=${diaryDate}`} className="text-sm text-gray-800 font-bold"><ChevronLeft className="w-5 h-5" /></Link>
+            <span className="font-extrabold text-sm text-gray-900">육아일기</span>
           </div>
           {isOwner && (
             <div className="flex items-center gap-2 text-xs font-semibold">

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Cropper from 'react-easy-crop'
@@ -60,6 +60,14 @@ export default function GrowthWritePage() {
   const [content, setContent] = useState('')
   const [eventDate, setEventDate] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }))
   const [isUploading, setIsUploading] = useState(false)
+
+  useEffect(() => {
+    const dateParam = new URLSearchParams(window.location.search).get('date')
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' })
+    if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && dateParam <= today) {
+      setEventDate(dateParam)
+    }
+  }, [])
   
   const fileInputRef = useRef<HTMLInputElement>(null)
   const multiFileInputRef = useRef<HTMLInputElement>(null)

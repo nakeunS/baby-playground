@@ -182,7 +182,7 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
                 href={`/growth?month=${today.slice(0, 7)}&date=${today}`}
                 className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-bold hover:bg-amber-200 transition-colors"
               >
-                today
+                오늘
               </Link>
             </div>
             <Link
@@ -358,7 +358,7 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
       </div>
       {isOwner && (
         <Link
-          href="/growth/new"
+          href={`/growth/new?date=${selectedDate}`}
           className="fixed bottom-24 right-4 z-50 px-5 py-3 rounded-full bg-amber-500 text-white font-bold shadow-lg hover:bg-amber-600 transition-colors"
         >
           + 일기 쓰기
