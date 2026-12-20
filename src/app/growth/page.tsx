@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import CareLogSection, { type CareLog } from '@/components/diary/CareLogSection'
 
 type PostType = {
   id: string
@@ -91,6 +92,7 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
   const { data: { user } } = await supabase.auth.getUser()
   let posts: PostType[] = []
   let memoryPosts: PostType[] = []
+  let careLogs: CareLog[] = []
   let isOwner = false
   const oneYearAgo = subtractOneYear(selectedDate)
   const memoryStart = addDays(oneYearAgo, -3)
@@ -144,6 +146,20 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
 
       if (memoryData) {
         memoryPosts = memoryData as unknown as PostType[]
+      }
+
+      const careStart = `${addDays(selectedDate, -6)}T00:00:00+09:00`
+      const careEnd = `${addDays(selectedDate, 1)}T00:00:00+09:00`
+      const { data: careData } = await supabase
+        .from('care_logs')
+        .select('id, author_id, type, amount, unit, note, logged_at, ended_at')
+        .eq('family_id', profile.family_id)
+        .gte('logged_at', careStart)
+        .lt('logged_at', careEnd)
+        .order('logged_at', { ascending: true })
+
+      if (careData) {
+        careLogs = careData as unknown as CareLog[]
       }
     }
   }
@@ -255,6 +271,10 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
           </div>
         </section>
 
+        {user && (
+          <CareLogSection logs={careLogs} selectedDate={selectedDate} currentUserId={user.id} />
+        )}
+
         {shownMemoryPosts.length > 0 && (
           <section className="px-4 pb-5">
             <div className="rounded-2xl bg-amber-50 border border-amber-100 p-4">
@@ -358,7 +378,7 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
       </div>
       {isOwner && (
         <Link
-          href={`/growth/new?date=${selectedDate}`}
+          href="/growth/new"
           className="fixed bottom-24 right-4 z-50 px-5 py-3 rounded-full bg-amber-500 text-white font-bold shadow-lg hover:bg-amber-600 transition-colors"
         >
           + 일기 쓰기
