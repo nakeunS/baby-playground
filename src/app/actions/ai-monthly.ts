@@ -14,8 +14,25 @@ type GeminiResponse = {
   candidates?: { content?: { parts?: GeminiPart[] } }[]
 }
 
+type SupabaseServerClient = NonNullable<
+  Awaited<ReturnType<typeof createSupabaseServerClient>>
+>
+
+export type MonthlySummaryStatus = 'past' | 'current' | 'future'
+
+export type MonthlySummaryState = {
+  month: string
+  status: MonthlySummaryStatus
+  summary: string | null
+  stats: string[]
+  isStale: boolean
+  canCreate: boolean
+  hasRecords: boolean
+  generatedAt: string | null
+}
+
 export type MonthlySummaryResult =
-  | { success: true; summary: string; stats: string[] }
+  | { success: true; state: MonthlySummaryState }
   | { success: false; error: string }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -40,6 +57,17 @@ function addMonths(month: string, amount: number) {
 
 function seoulDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' })
+}
+
+function currentSeoulMonth() {
+  return seoulDate(new Date().toISOString()).slice(0, 7)
+}
+
+function monthStatus(month: string): MonthlySummaryStatus {
+  const currentMonth = currentSeoulMonth()
+  if (month < currentMonth) return 'past'
+  if (month > currentMonth) return 'future'
+  return 'current'
 }
 
 function round(value: number, digits = 0) {
@@ -99,71 +127,203 @@ function buildStats(logs: CareLogRow[], diaryCount: number) {
   return stats
 }
 
-export async function createMonthlySummary(month: string): Promise<MonthlySummaryResult> {
-  if (!/^\d{4}-\d{2}$/.test(month)) {
+async function getSupabaseAndProfile() {
+  const supabase = await createSupabaseServerClient()
+  if (!supabase) throw new Error('서버 연결 오류가 발생했습니다.')
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) throw new Error('로그인이 필요합니다.')
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('family_id, role')
+    .eq('id', user.id)
+    .single()
+
+  if (!profile?.family_id) throw new Error('소속된 가족이 없습니다.')
+
+  return {
+    supabase,
+    familyId: profile.family_id as string,
+    role: profile.role as string | null,
+  }
+}
+
+async function loadMonthlyStats(
+  supabase: SupabaseServerClient,
+  familyId: string,
+  month: string,
+) {
+  const previousMonth = addMonths(month, -1)
+  const nextMonth = addMonths(month, 1)
+
+  const { data: logData, error: logError } = await supabase
+    .from('care_logs')
+    .select('type, amount, logged_at, ended_at')
+    .eq('family_id', familyId)
+    .gte('logged_at', `${previousMonth}-01T00:00:00+09:00`)
+    .lt('logged_at', `${nextMonth}-01T00:00:00+09:00`)
+    .order('logged_at', { ascending: true })
+
+  if (logError) throw new Error('육아 기록을 불러오지 못했습니다.')
+
+  const logs = (logData ?? []) as CareLogRow[]
+  const currentLogs = logs.filter((log) => seoulDate(log.logged_at).startsWith(month))
+  const previousLogs = logs.filter((log) => seoulDate(log.logged_at).startsWith(previousMonth))
+
+  const { count: diaryCount } = await supabase
+    .from('posts')
+    .select('id', { count: 'exact', head: true })
+    .eq('family_id', familyId)
+    .gte('event_date', `${month}-01`)
+    .lt('event_date', `${nextMonth}-01`)
+
+  const { count: previousDiaryCount } = await supabase
+    .from('posts')
+    .select('id', { count: 'exact', head: true })
+    .eq('family_id', familyId)
+    .gte('event_date', `${previousMonth}-01`)
+    .lt('event_date', `${month}-01`)
+
+  const stats = buildStats(currentLogs, diaryCount ?? 0)
+  const previousStats =
+    previousLogs.length > 0 ? buildStats(previousLogs, previousDiaryCount ?? 0) : []
+
+  return {
+    previousMonth,
+    currentLogCount: currentLogs.length,
+    stats,
+    previousStats,
+    // 요약 문장을 만든 집계와 지금 집계가 같은지 비교하는 값이다.
+    // 지난달 집계가 바뀌어도 비교 문장이 달라지므로 함께 넣는다.
+    statsFingerprint: JSON.stringify({ stats, previousStats }),
+  }
+}
+
+async function loadSavedSummary(
+  supabase: SupabaseServerClient,
+  familyId: string,
+  month: string,
+) {
+  const { data, error } = await supabase
+    .from('monthly_summaries')
+    .select('summary, stats, stats_fingerprint, generated_at')
+    .eq('family_id', familyId)
+    .eq('month', month)
+    .maybeSingle()
+
+  if (error) {
+    throw new Error('저장된 월별 요약을 불러오지 못했습니다. 테이블이 만들어졌는지 확인해 주세요.')
+  }
+
+  return data
+}
+
+function savedStats(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((line): line is string => typeof line === 'string')
+}
+
+export async function getMonthlySummary(month: string): Promise<MonthlySummaryResult> {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
     return { success: false, error: '월 형식이 올바르지 않습니다.' }
+  }
+
+  try {
+    const { supabase, familyId, role } = await getSupabaseAndProfile()
+    const status = monthStatus(month)
+
+    if (status === 'future') {
+      return {
+        success: true,
+        state: {
+          month,
+          status,
+          summary: null,
+          stats: [],
+          isStale: false,
+          canCreate: false,
+          hasRecords: false,
+          generatedAt: null,
+        },
+      }
+    }
+
+    if (status === 'current') {
+      const monthlyStats = await loadMonthlyStats(supabase, familyId, month)
+      return {
+        success: true,
+        state: {
+          month,
+          status,
+          summary: null,
+          stats: monthlyStats.stats,
+          isStale: false,
+          canCreate: false,
+          hasRecords: monthlyStats.currentLogCount > 0,
+          generatedAt: null,
+        },
+      }
+    }
+
+    const [monthlyStats, saved] = await Promise.all([
+      loadMonthlyStats(supabase, familyId, month),
+      loadSavedSummary(supabase, familyId, month),
+    ])
+
+    const isStale = saved
+      ? saved.stats_fingerprint !== monthlyStats.statsFingerprint
+      : false
+
+    return {
+      success: true,
+      state: {
+        month,
+        status,
+        summary: saved?.summary ?? null,
+        // 오래된 요약이면 그 요약을 만든 당시 집계를 보여준다.
+        // 최신 요약이면 지금 계산한 집계와 저장된 집계가 같다.
+        stats: saved ? savedStats(saved.stats) : monthlyStats.stats,
+        isStale,
+        canCreate: role === 'owner' && monthlyStats.currentLogCount > 0,
+        hasRecords: monthlyStats.currentLogCount > 0,
+        generatedAt: saved?.generated_at ?? null,
+      },
+    }
+  } catch (error) {
+    if (error instanceof Error) return { success: false, error: error.message }
+    return { success: false, error: '월별 요약을 불러오는 중 알 수 없는 오류가 발생했습니다.' }
+  }
+}
+
+export async function createMonthlySummary(month: string): Promise<MonthlySummaryResult> {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return { success: false, error: '월 형식이 올바르지 않습니다.' }
+  }
+
+  const status = monthStatus(month)
+  if (status === 'future') {
+    return { success: false, error: '아직 오지 않은 달의 요약은 만들 수 없습니다.' }
+  }
+  if (status === 'current') {
+    return { success: false, error: '이번 달 요약은 달이 끝난 뒤 확정 요약으로 만들 수 있습니다.' }
   }
 
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
-    return { success: false, error: 'GEMINI_API_KEY가 없습니다. .env.local을 확인해 주세요.' }
+    return { success: false, error: 'GEMINI_API_KEY가 없습니다. 환경변수를 확인해 주세요.' }
   }
 
   try {
-    const supabase = await createSupabaseServerClient()
-    if (!supabase) throw new Error('서버 연결 오류가 발생했습니다.')
+    const { supabase, familyId, role } = await getSupabaseAndProfile()
+    if (role !== 'owner') throw new Error('AI 요약을 만들 권한이 없습니다.')
 
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) throw new Error('로그인이 필요합니다.')
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('family_id, role')
-      .eq('id', user.id)
-      .single()
-
-    if (!profile?.family_id) throw new Error('소속된 가족이 없습니다.')
-    if (profile.role !== 'owner') throw new Error('AI 요약을 만들 권한이 없습니다.')
-
-    const previousMonth = addMonths(month, -1)
-    const nextMonth = addMonths(month, 1)
-
-    const { data: logData, error: logError } = await supabase
-      .from('care_logs')
-      .select('type, amount, logged_at, ended_at')
-      .eq('family_id', profile.family_id)
-      .gte('logged_at', `${previousMonth}-01T00:00:00+09:00`)
-      .lt('logged_at', `${nextMonth}-01T00:00:00+09:00`)
-      .order('logged_at', { ascending: true })
-
-    if (logError) throw new Error('육아 기록을 불러오지 못했습니다.')
-
-    const logs = (logData ?? []) as CareLogRow[]
-    const currentLogs = logs.filter((log) => seoulDate(log.logged_at).startsWith(month))
-    const previousLogs = logs.filter((log) => seoulDate(log.logged_at).startsWith(previousMonth))
-
-    if (currentLogs.length === 0) {
+    const monthlyStats = await loadMonthlyStats(supabase, familyId, month)
+    if (monthlyStats.currentLogCount === 0) {
       return { success: false, error: '이 달에는 아직 육아 기록이 없어요. 기록을 먼저 남겨 주세요.' }
     }
-
-    const { count: diaryCount } = await supabase
-      .from('posts')
-      .select('id', { count: 'exact', head: true })
-      .eq('family_id', profile.family_id)
-      .gte('event_date', `${month}-01`)
-      .lt('event_date', `${nextMonth}-01`)
-
-    const { count: previousDiaryCount } = await supabase
-      .from('posts')
-      .select('id', { count: 'exact', head: true })
-      .eq('family_id', profile.family_id)
-      .gte('event_date', `${previousMonth}-01`)
-      .lt('event_date', `${month}-01`)
-
-    const stats = buildStats(currentLogs, diaryCount ?? 0)
-    const previousStats = previousLogs.length > 0
-      ? buildStats(previousLogs, previousDiaryCount ?? 0)
-      : []
 
     const response = await fetch(
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
@@ -179,6 +339,7 @@ export async function createMonthlySummary(month: string): Promise<MonthlySummar
               {
                 text: [
                   '너는 가족이 보는 육아 기록 월별 요약을 돕는 도우미다.',
+                  '이 달은 이미 끝난 달의 확정 요약으로 써라.',
                   '아래 집계 숫자는 코드가 계산한 정확한 값이다. 숫자를 새로 계산하거나 바꾸지 마라.',
                   '집계에 없는 사실, 발달 단계, 건강 상태를 추측하지 마라.',
                   '의료 진단이나 조언을 하지 마라. 체온과 약은 기록 사실만 언급하라.',
@@ -195,12 +356,12 @@ export async function createMonthlySummary(month: string): Promise<MonthlySummar
               parts: [
                 {
                   text: [
-                    `이번 달: ${month}`,
-                    ...stats.map((line) => `- ${line}`),
+                    `요약할 달: ${month}`,
+                    ...monthlyStats.stats.map((line) => `- ${line}`),
                     '',
-                    `지난달: ${previousMonth}`,
-                    ...(previousStats.length > 0
-                      ? previousStats.map((line) => `- ${line}`)
+                    `그 전 달: ${monthlyStats.previousMonth}`,
+                    ...(monthlyStats.previousStats.length > 0
+                      ? monthlyStats.previousStats.map((line) => `- ${line}`)
                       : ['- 기록 없음']),
                   ].join('\n'),
                 },
@@ -232,7 +393,37 @@ export async function createMonthlySummary(month: string): Promise<MonthlySummar
 
     if (!summary) throw new Error('AI가 빈 요약을 반환했습니다. 다시 시도해 주세요.')
 
-    return { success: true, summary, stats }
+    const generatedAt = new Date().toISOString()
+    const { error: saveError } = await supabase.from('monthly_summaries').upsert(
+      {
+        family_id: familyId,
+        month,
+        summary,
+        stats: monthlyStats.stats,
+        stats_fingerprint: monthlyStats.statsFingerprint,
+        generated_at: generatedAt,
+        updated_at: generatedAt,
+      },
+      { onConflict: 'family_id,month' },
+    )
+
+    if (saveError) {
+      throw new Error('요약은 만들었지만 DB에 저장하지 못했습니다. monthly_summaries 테이블을 확인해 주세요.')
+    }
+
+    return {
+      success: true,
+      state: {
+        month,
+        status,
+        summary,
+        stats: monthlyStats.stats,
+        isStale: false,
+        canCreate: true,
+        hasRecords: true,
+        generatedAt,
+      },
+    }
   } catch (error) {
     if (error instanceof Error) return { success: false, error: error.message }
     return { success: false, error: 'AI 요약을 만드는 중 알 수 없는 오류가 발생했습니다.' }
