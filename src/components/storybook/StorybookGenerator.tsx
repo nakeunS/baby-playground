@@ -84,7 +84,7 @@ export default function StorybookGenerator({
           className="mt-3 w-full resize-none rounded-2xl border border-amber-100 bg-[#FFF9F2] px-4 py-3 text-sm leading-relaxed text-gray-800 outline-none placeholder:text-gray-400 focus:border-amber-300"
         />
         <p className="mt-2 text-xs leading-relaxed text-gray-400">
-          주인공, 장소, 분위기까지 자유롭게 적어주세요. 예: 잠자기 전에 읽을 차분한 이야기
+          주인공, 장소, 분위기까지 자유롭게 적어주세요. <br/>예: 잠자기 전에 읽을 차분한 이야기
         </p>
 
         {error && (

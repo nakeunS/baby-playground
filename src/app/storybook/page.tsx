@@ -41,7 +41,7 @@ export default async function StorybookPage() {
           <p className="text-xs font-extrabold tracking-[0.2em] text-amber-600">STORYBOOK</p>
           <h1 className="mt-2 text-3xl font-black text-gray-900">동화책</h1>
           <p className="mt-2 text-sm leading-relaxed text-gray-500">
-            주제를 적으면 AI가 다섯 페이지짜리 짧은 동화를 만들어줍니다.
+            주제를 적으면 AI가 짧은 동화를 만들어줍니다.
           </p>
         </header>
 
