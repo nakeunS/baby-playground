@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import CareLogSection, { type CareLog } from '@/components/diary/CareLogSection'
+import MonthlySummarySection from '@/components/diary/MonthlySummarySection'
 
 type PostType = {
   id: string
@@ -93,6 +94,7 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
   let posts: PostType[] = []
   let memoryPosts: PostType[] = []
   let careLogs: CareLog[] = []
+  const careLogDates = new Set<string>()
   let isOwner = false
   const oneYearAgo = subtractOneYear(selectedDate)
   const memoryStart = addDays(oneYearAgo, -3)
@@ -160,6 +162,18 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
 
       if (careData) {
         careLogs = careData as unknown as CareLog[]
+      }
+      const { data: monthCareData } = await supabase
+        .from('care_logs')
+        .select('logged_at')
+        .eq('family_id', profile.family_id)
+        .gte('logged_at', `${monthStart}T00:00:00+09:00`)
+        .lt('logged_at', `${nextMonthStart}T00:00:00+09:00`)
+
+      for (const log of monthCareData ?? []) {
+        careLogDates.add(
+          new Date(log.logged_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }),
+        )
       }
     }
   }
@@ -262,6 +276,12 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
                       {datePosts.length}
                     </span>
                   )}
+                  {careLogDates.has(date) && (
+                    <span
+                      className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-sky-500"
+                      title="육아 기록 있음"
+                    />
+                  )}
                   {firstMediaUrl && isVideo && (
                     <span className="absolute bottom-1 left-1 text-white text-xs drop-shadow">▶</span>
                   )}
@@ -274,6 +294,7 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
         {user && (
           <CareLogSection logs={careLogs} selectedDate={selectedDate} currentUserId={user.id} />
         )}
+        {user && <MonthlySummarySection month={month} />}
 
         {shownMemoryPosts.length > 0 && (
           <section className="px-4 pb-5">
