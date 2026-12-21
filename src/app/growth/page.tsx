@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import CareLogSection, { type CareLog } from '@/components/diary/CareLogSection'
 import MonthlySummarySection from '@/components/diary/MonthlySummarySection'
+import MonthPicker from '@/components/diary/MonthPicker'
 
 type PostType = {
   id: string
@@ -205,9 +206,11 @@ export default async function DiaryCalendarPage({ searchParams }: DiaryPageProps
               <ChevronLeft className="w-5 h-5" />
             </Link>
             <div className="flex items-center gap-2">
-              <h2 className="font-extrabold text-gray-800">
-                {year}년 {monthNumber}월
-              </h2>
+              <MonthPicker
+                year={year}
+                monthNumber={monthNumber}
+                selectedDate={selectedDate}
+              />
               <Link
                 href={`/growth?month=${today.slice(0, 7)}&date=${today}`}
                 className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-bold hover:bg-amber-200 transition-colors"

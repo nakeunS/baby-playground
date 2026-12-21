@@ -9,7 +9,7 @@ import { supabaseUrl, supabaseKey } from '@/lib/supabase/config'
 import { createPost } from '@/app/actions/post'
 import { createAiDiaryDraft } from '@/app/actions/ai-diary'
 import { default as NextImage } from 'next/image'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, X } from 'lucide-react'
 
 type CropArea = {
   x: number;
@@ -203,21 +203,40 @@ function GrowthWritePageContent() {
   }
 
   return (
-    <main className="fixed inset-0 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <Link href="/growth" className="absolute top-4 right-4 sm:top-6 sm:right-8 text-white text-3xl font-light hover:text-gray-300 transition-colors z-50">✕</Link>
-
-      <div className={`bg-white rounded-lg overflow-hidden flex flex-col shadow-2xl transition-all duration-300 ${step === 3 ? 'w-full max-w-5xl h-[80vh]' : 'w-full max-w-2xl h-[70vh]'}`}>
+    <main className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-0 backdrop-blur-sm sm:p-4">
+      <div className={`bg-white rounded-lg overflow-hidden flex flex-col shadow-2xl transition-all duration-300 ${step === 3 ? 'w-full max-w-5xl h-[100dvh] sm:h-[80vh]' : 'w-full max-w-2xl h-[100dvh] sm:h-[70vh]'}`}>
         
-        <div className="flex items-center justify-between px-4 h-12 border-b border-gray-200 bg-white z-10 shrink-0">
-          <button onClick={handleBack} disabled={isUploading} className="text-xl text-gray-800 hover:text-gray-500 p-1 disabled:opacity-30"><ChevronLeft className="w-5 h-5" /></button>
-          <h1 className="font-extrabold text-gray-900 text-base">{getHeaderTitle()}</h1>
-          {step === 1 ? <div className="w-6" /> : (
-            <button 
-              onClick={handleNext} 
-              disabled={isUploading || isGeneratingDraft}
-              className="text-amber-500 font-bold text-sm hover:text-amber-600 disabled:opacity-50"
+        <div className="relative flex items-center justify-between px-4 h-12 border-b border-gray-200 bg-white z-10 shrink-0">
+          {step === 1 ? (
+            <div className="w-8" />
+          ) : (
+            <button
+              type="button"
+              onClick={handleBack}
+              disabled={isUploading}
+              aria-label="이전 단계"
+              className="flex h-8 w-8 items-center justify-center text-gray-800 hover:text-gray-500 disabled:opacity-30"
             >
-              {isUploading ? '저장 중...' : (step === 3 ? '일기 저장하기' : '다음')}
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
+          <h1 className="absolute left-1/2 -translate-x-1/2 font-extrabold text-gray-900 text-base">{getHeaderTitle()}</h1>
+          {step === 1 ? (
+            <Link
+              href="/growth"
+              aria-label="육아일기 작성 닫기"
+              className="flex h-8 w-8 items-center justify-center text-gray-800 hover:text-gray-500"
+            >
+              <X className="w-5 h-5" />
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleNext}
+              disabled={isUploading || isGeneratingDraft}
+              className="relative z-10 px-1 py-2 text-amber-500 font-bold text-sm hover:text-amber-600 disabled:opacity-50"
+            >
+              {isUploading ? '저장 중...' : (step === 3 ? '저장' : '다음')}
             </button>
           )}
         </div>
@@ -275,9 +294,9 @@ function GrowthWritePageContent() {
           )}
 
           {step === 3 && croppedImages.length > 0 && (
-            <div className="w-full h-full flex flex-col md:flex-row">
+            <div className="w-full h-full flex flex-col overflow-y-auto md:flex-row md:overflow-hidden">
               
-              <div className="relative w-full md:w-[60%] h-1/2 md:h-full bg-gray-100 flex items-center justify-center border-b md:border-b-0 md:border-r border-gray-200 group overflow-hidden">
+              <div className="relative w-full md:w-[60%] h-[42dvh] shrink-0 md:h-full bg-gray-100 flex items-center justify-center border-b md:border-b-0 md:border-r border-gray-200 group overflow-hidden">
                 {mediaTypes[currentIndex] === 'video' ? (
                   <video src={croppedImages[currentIndex]} className="max-w-full max-h-full object-contain" controls autoPlay muted playsInline />
                 ) : (
@@ -287,7 +306,7 @@ function GrowthWritePageContent() {
                     width={600} 
                     height={600}
                     unoptimized
-                    className="max-w-full max-h-full object-contain shadow-sm" 
+                    className="h-full w-full object-contain shadow-sm" 
                   />
                 )}
                 
@@ -306,8 +325,8 @@ function GrowthWritePageContent() {
                 )}
               </div>
 
-              <div className="w-full md:w-[40%] h-1/2 md:h-full bg-white flex flex-col">
-                <div className="flex flex-col h-full">
+              <div className="w-full md:w-[40%] md:h-full bg-white flex flex-col">
+                <div className="flex flex-col md:h-full">
                   <div className="flex items-center gap-3 p-4">
                     <div className="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-center text-lg shadow-inner">😀</div>
                     <span className="font-bold text-sm text-gray-900">오늘의 육아일기</span>
@@ -344,13 +363,13 @@ function GrowthWritePageContent() {
                     {aiError && <p className="mt-2 text-xs leading-relaxed text-red-600">{aiError}</p>}
                     <p className="mt-2 text-[11px] leading-relaxed text-gray-400">초안은 아래 일기 칸에만 채워지고, 저장 버튼을 눌러야 저장됩니다.</p>
                   </div>
-                  <div className="px-4 pb-4 pt-4 border-b border-gray-100 flex-1 overflow-y-auto">
+                  <div className="px-4 pb-8 pt-4 border-b border-gray-100 md:flex-1 md:overflow-y-auto">
                     <label className="block text-xs font-bold text-gray-500 mb-2">육아일기</label>
                     <textarea 
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
                       placeholder="오늘 아이와 있었던 일을 적어주세요..." 
-                      className="w-full min-h-32 resize-none outline-none text-sm text-black placeholder:text-gray-400 bg-transparent"
+                      className="w-full min-h-44 resize-none outline-none text-sm text-black placeholder:text-gray-400 bg-transparent"
                       autoFocus
                       disabled={isUploading || isGeneratingDraft}
                     />
