@@ -7,6 +7,7 @@ import Cropper from 'react-easy-crop'
 import { createBrowserClient } from '@supabase/ssr'
 import { supabaseUrl, supabaseKey } from '@/lib/supabase/config'
 import { createPost } from '@/app/actions/post'
+import { createAiDiaryDraft } from '@/app/actions/ai-diary'
 import { default as NextImage } from 'next/image'
 import { ChevronLeft } from 'lucide-react'
 
@@ -58,6 +59,9 @@ function GrowthWritePageContent() {
   const [showMultiMenu, setShowMultiMenu] = useState(false)
 
   const [content, setContent] = useState('')
+  const [aiMemo, setAiMemo] = useState('')
+  const [aiError, setAiError] = useState('')
+  const [isGeneratingDraft, setIsGeneratingDraft] = useState(false)
   const searchParams = useSearchParams()
   const [eventDate, setEventDate] = useState(() => {
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' })
@@ -157,6 +161,32 @@ function GrowthWritePageContent() {
     }
   }
 
+  const handleCreateAiDraft = async () => {
+    if (!aiMemo.trim()) {
+      setAiError('먼저 오늘 일을 짧게 메모해 주세요.')
+      return
+    }
+
+    if (content.trim() && !window.confirm('지금 적어둔 일기 내용을 AI 초안으로 바꿀까요?')) {
+      return
+    }
+
+    setAiError('')
+    setIsGeneratingDraft(true)
+    try {
+      const result = await createAiDiaryDraft(aiMemo, eventDate)
+      if (!result.success) {
+        setAiError(result.error)
+        return
+      }
+      setContent(result.draft)
+    } catch {
+      setAiError('AI 초안을 만드는 중 오류가 발생했습니다. 잠시 뒤 다시 시도해 주세요.')
+    } finally {
+      setIsGeneratingDraft(false)
+    }
+  }
+
   const handleNext = async () => {
     if (step === 2 && mediaList.length > 0) {
       const newCropped = [...mediaList]
@@ -184,7 +214,7 @@ function GrowthWritePageContent() {
           {step === 1 ? <div className="w-6" /> : (
             <button 
               onClick={handleNext} 
-              disabled={isUploading}
+              disabled={isUploading || isGeneratingDraft}
               className="text-amber-500 font-bold text-sm hover:text-amber-600 disabled:opacity-50"
             >
               {isUploading ? '저장 중...' : (step === 3 ? '일기 저장하기' : '다음')}
@@ -293,14 +323,36 @@ function GrowthWritePageContent() {
                       className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-300"
                     />
                   </div>
-                  <div className="px-4 pb-4 border-b border-gray-100 flex-1">
+                  <div className="px-4 pb-4 pt-4 border-b border-gray-100">
+                    <label className="block text-xs font-bold text-gray-500 mb-2">짧은 메모</label>
+                    <textarea
+                      value={aiMemo}
+                      onChange={(e) => setAiMemo(e.target.value)}
+                      placeholder="예: 공원에서 비눗방울을 보고 계속 웃었다"
+                      maxLength={1000}
+                      disabled={isUploading || isGeneratingDraft}
+                      className="w-full h-16 resize-none rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-black placeholder:text-gray-400 outline-none focus:ring-2 focus:ring-amber-300 disabled:opacity-50"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleCreateAiDraft}
+                      disabled={isUploading || isGeneratingDraft || !aiMemo.trim()}
+                      className="mt-2 w-full rounded-md bg-amber-500 px-3 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isGeneratingDraft ? 'AI 초안 만드는 중...' : 'AI 초안 만들기'}
+                    </button>
+                    {aiError && <p className="mt-2 text-xs leading-relaxed text-red-600">{aiError}</p>}
+                    <p className="mt-2 text-[11px] leading-relaxed text-gray-400">초안은 아래 일기 칸에만 채워지고, 저장 버튼을 눌러야 저장됩니다.</p>
+                  </div>
+                  <div className="px-4 pb-4 pt-4 border-b border-gray-100 flex-1 overflow-y-auto">
+                    <label className="block text-xs font-bold text-gray-500 mb-2">육아일기</label>
                     <textarea 
                       value={content}
                       onChange={(e) => setContent(e.target.value)}
                       placeholder="오늘 아이와 있었던 일을 적어주세요..." 
-                      className="w-full h-32 resize-none outline-none text-sm text-black placeholder:text-gray-400 bg-transparent"
+                      className="w-full min-h-32 resize-none outline-none text-sm text-black placeholder:text-gray-400 bg-transparent"
                       autoFocus
-                      disabled={isUploading}
+                      disabled={isUploading || isGeneratingDraft}
                     />
                   </div>
                 </div>

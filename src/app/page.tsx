@@ -11,7 +11,7 @@ export default async function HomePage() {
       id: 'sns',
       title: '육아일기',
       subtitle: 'Growth',
-      icon: '/camera.png',
+      icon: '/diary.png',
       href: user ? '/growth' : '/auth/login?error=로그인이+필요한+메뉴입니다',
       isLocked: !user,
       footerLabel: '최근 기록',
