@@ -49,7 +49,7 @@ export default async function HomePage() {
       isLocked: false,
       footerLabel: '이어보기',
       footerText: '아기 돼지 삼형제',
-      isReady: false,
+      isReady: true,
     },
     {
       id: 'korean',

@@ -50,6 +50,8 @@ export default async function GrowthDetailPage({ params }: { params: Promise<{ i
   if (!supabase) redirect('/auth/login')
 
   const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/auth/login')
+
   const data = await getPost(id)
 
   if( !data ){
